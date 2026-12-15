@@ -260,7 +260,10 @@ private theorem core_rectangle_labels (n : ℕ)
     have e8 := card_image_le (s := S) (f := dist a2)
     omega
   · intro q hq
-    obtain ⟨hqp, hv, hps⟩ := mem_filter.1 hq
+    rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
+      (fun x => ‖x.1 - x.2‖ ^ (2 : ℕ) ∉ Val x.2 ∧
+        ∀ s ∈ S, ‖x.1 - x.2‖ ^ (2 : ℕ) ≠ ‖x.1 - s‖ ^ (2 : ℕ)) _ P q] at hq
+    obtain ⟨hqp, hv, hps⟩ := hq
     have hTy : dist q.1 q.2 ∉ Ty S B β l m q.1 q.2 := by
       intro hT
       simp only [Ty, mem_union] at hT
@@ -276,9 +279,16 @@ private theorem core_rectangle_labels (n : ℕ)
       · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inr h1,
           by rw [dist_eq_norm]⟩)
     by_cases hPi : ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
-    · exact mem_union_right _ (mem_filter.2 ⟨hqp, hPi⟩)
+    · refine mem_union_right _ ?_
+      rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
+        (fun x => ∃ s ∈ S, ∃ s' ∈ S, dist x.1 s = dist x.2 s') _ P q]
+      exact ⟨hqp, hPi⟩
     · push Not at hPi
-      exact mem_union_left _ (mem_filter.2 ⟨hqp, hPi, hTy⟩)
+      refine mem_union_left _ ?_
+      rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
+        (fun x => (∀ s ∈ S, ∀ s' ∈ S, dist x.1 s ≠ dist x.2 s') ∧
+          dist x.1 x.2 ∉ Ty S B β l m x.1 x.2) _ P q]
+      exact ⟨hqp, hPi, hTy⟩
 
 private theorem core_rectangle_budget (n r : ℕ) (σ Γ' K M0 e A Bm width v pi bad pow : ℝ)
     (hn : (1 : ℝ) ≤ n) (hrn : (r : ℝ) ≤ n) (hσ : 0 ≤ σ) (hΓ : 1 ≤ Γ') (hK : 0 ≤ K)
