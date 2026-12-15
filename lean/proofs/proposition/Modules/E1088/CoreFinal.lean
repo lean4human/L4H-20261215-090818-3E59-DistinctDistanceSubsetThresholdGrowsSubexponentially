@@ -190,6 +190,137 @@ private theorem core_exception_budget (n : ℕ) (μg σ G M0 ε δ1 : ℝ)
   have : 1 / (1024 * G) + 1 / (1024 * G) = δ1 := by rw [hδ1def]; field_simp; ring
   linarith
 
+private theorem core_width_sum_le (n p w1 w2 : ℕ) (hn : 5 ≤ n) (hp : p ≤ n)
+    (hw1 : w1 = (n - 2) + (n - 2).choose 2 + p)
+    (hw2 : w2 = (n - 2).choose 2 + p) :
+    (w1 + w2 + 2 : ℝ) ≤ 3 * (n : ℝ) ^ 2 := by
+  have hchoose : (n - 2).choose 2 ≤ n * n :=
+    (choose_two_le_sq' (n - 2)).trans (Nat.mul_le_mul (Nat.sub_le _ _) (Nat.sub_le _ _))
+  have hlinear : 5 * n ≤ n * n := Nat.mul_le_mul_right n hn
+  have hnat : w1 + w2 + 2 ≤ 3 * n ^ 2 := by
+    rw [hw1, hw2, pow_two]
+    omega
+  have hreal : ((w1 + w2 + 2 : ℕ) : ℝ) ≤ ((3 * n ^ 2 : ℕ) : ℝ) := by
+    exact_mod_cast hnat
+  push_cast at hreal
+  exact hreal
+
+open Classical in
+private theorem core_pair_finset_sum_bound {α : Type*} (J : Finset ℕ) (V P : Finset α)
+    (hVP : V ⊆ P) (Good Cov : ℕ → α → Prop) (k : ℕ)
+    (hpair : ∀ q ∈ V, k ≤ (J.filter fun j => Good j q).card + (J.filter fun j => Cov j q).card)
+    (a b : ℝ)
+    (hGood : ∀ j ∈ J, ((P.filter (Good j)).card : ℝ) ≤ a)
+    (hCov : ∀ j ∈ J, ((P.filter (Cov j)).card : ℝ) ≤ b) :
+    (k : ℝ) * V.card ≤ (J.card : ℝ) * (a + b) := by
+  have hcount : k * V.card ≤ ∑ j ∈ J, ((P.filter (Good j)).card + (P.filter (Cov j)).card) := by
+    calc
+      k * V.card = ∑ _q ∈ V, k := by rw [sum_const, smul_eq_mul, mul_comm]
+      _ ≤ ∑ q ∈ V, ((J.filter fun j => Good j q).card + (J.filter fun j => Cov j q).card) :=
+        sum_le_sum hpair
+      _ = ∑ j ∈ J, ((V.filter (Good j)).card + (V.filter (Cov j)).card) := by
+        simp only [card_filter, sum_add_distrib]
+        rw [sum_comm, sum_comm (s := V) (t := J)]
+      _ ≤ _ := sum_le_sum fun j _ =>
+        add_le_add (card_le_card (filter_subset_filter _ hVP))
+          (card_le_card (filter_subset_filter _ hVP))
+  calc
+    (k : ℝ) * V.card ≤ ∑ j ∈ J, (((P.filter (Good j)).card : ℝ) + (P.filter (Cov j)).card) := by
+      exact_mod_cast hcount
+    _ ≤ ∑ _j ∈ J, (a + b) := sum_le_sum fun j hj => add_le_add (hGood j hj) (hCov j hj)
+    _ = (J.card : ℝ) * (a + b) := by rw [sum_const, nsmul_eq_mul]
+
+open Classical in
+private theorem core_rectangle_labels (n : ℕ)
+    (S B : Finset (EuclideanSpace ℝ (Fin d)))
+    (P : Finset (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d)))
+    (β : ℕ → EuclideanSpace ℝ (Fin d) → ℝ) (l m : ℕ)
+    (hSB : Disjoint S B) (hsize : S.card + B.card ≤ n - 2) :
+    ∃ Val : EuclideanSpace ℝ (Fin d) → Finset ℝ,
+      (∀ a2, (Val a2).card ≤ (n - 2) + (n - 2).choose 2 + B.card) ∧
+      (P.filter fun q => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
+        ∀ s ∈ S, ‖q.1 - q.2‖ ^ (2 : ℕ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)) ⊆
+        (P.filter fun q =>
+          (∀ s ∈ S, ∀ s' ∈ S, dist q.1 s ≠ dist q.2 s') ∧
+            dist q.1 q.2 ∉ Ty S B β l m q.1 q.2) ∪
+          (P.filter fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s') := by
+  let Val : EuclideanSpace ℝ (Fin d) → Finset ℝ := fun a2 =>
+    (dists (S ∪ B) ∪ B.image (β l) ∪ B.image (β m) ∪ S.image (dist a2)).image (· ^ 2)
+  refine ⟨Val, ?_, ?_⟩
+  · intro a2
+    refine card_image_le.trans ?_
+    have e1 := card_union_le (dists (S ∪ B) ∪ B.image (β l) ∪ B.image (β m)) (S.image (dist a2))
+    have e2 := card_union_le (dists (S ∪ B) ∪ B.image (β l)) (B.image (β m))
+    have e3 := card_union_le (dists (S ∪ B)) (B.image (β l))
+    have e4 := card_dists_le (S ∪ B)
+    rw [card_union_of_disjoint hSB] at e4
+    have e5 := Nat.choose_le_choose 2 hsize
+    have e6 := card_image_le (s := B) (f := β l)
+    have e7 := card_image_le (s := B) (f := β m)
+    have e8 := card_image_le (s := S) (f := dist a2)
+    omega
+  · intro q hq
+    obtain ⟨hqp, hv, hps⟩ := mem_filter.1 hq
+    have hTy : dist q.1 q.2 ∉ Ty S B β l m q.1 q.2 := by
+      intro hT
+      simp only [Ty, mem_union] at hT
+      rcases hT with (((h1 | h1) | h1) | h1) | h1
+      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inl (Or.inl h1)),
+          by rw [dist_eq_norm]⟩)
+      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inl (Or.inr h1)),
+          by rw [dist_eq_norm]⟩)
+      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inr h1),
+          by rw [dist_eq_norm]⟩)
+      · obtain ⟨s, hs, hse⟩ := mem_image.1 h1
+        exact hps s hs (by rw [← dist_eq_norm, ← dist_eq_norm, hse])
+      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inr h1,
+          by rw [dist_eq_norm]⟩)
+    by_cases hPi : ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
+    · exact mem_union_right _ (mem_filter.2 ⟨hqp, hPi⟩)
+    · push Not at hPi
+      exact mem_union_left _ (mem_filter.2 ⟨hqp, hPi, hTy⟩)
+
+private theorem core_rectangle_budget (n r : ℕ) (σ Γ' K M0 e A Bm width v pi bad pow : ℝ)
+    (hn : (1 : ℝ) ≤ n) (hrn : (r : ℝ) ≤ n) (hσ : 0 ≤ σ) (hΓ : 1 ≤ Γ') (hK : 0 ≤ K)
+    (hM0 : 0 ≤ M0) (he : e ≤ σ) (hA0 : 0 ≤ A) (hB0 : 0 ≤ Bm) (hA : M0 ≤ A) (hB : M0 ≤ Bm)
+    (hwidth0 : 0 ≤ width) (hwidth : width ≤ 3 * (n : ℝ) ^ 2)
+    (hv : 6 * v ≤ 10 * (2 * e * A + width * e * Bm)) (hpi : pi ≤ r * (r * σ) * Bm)
+    (hbad0 : 0 ≤ bad) (hbad : bad ≤ v + pi) (hpow : pow ≤ K)
+    (hbase : 2 ^ 20 * ((n : ℝ) ^ 2 * (Γ' * K) * σ) ≤ M0) :
+    16 * pow * bad ≤ A * Bm := by
+  have hrSq : (r : ℝ) * r ≤ (n : ℝ) * n :=
+    mul_le_mul hrn hrn (Nat.cast_nonneg r) (Nat.cast_nonneg n)
+  have hnSq : (1 : ℝ) ≤ (n : ℝ) ^ 2 := one_le_pow₀ hn
+  have heA : e * A ≤ σ * A := mul_le_mul_of_nonneg_right he hA0
+  have hσA : 1 * σ * A ≤ (n : ℝ) ^ 2 * σ * A :=
+    mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hnSq hσ) hA0
+  have hwB : width * e * Bm ≤ 3 * (n : ℝ) ^ 2 * σ * Bm :=
+    mul_le_mul_of_nonneg_right
+      ((mul_le_mul_of_nonneg_left he hwidth0).trans (mul_le_mul_of_nonneg_right hwidth hσ)) hB0
+  have hrB : (r : ℝ) * r * σ * Bm ≤ (n : ℝ) * n * σ * Bm :=
+    mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hrSq hσ) hB0
+  have hAA : 0 ≤ (n : ℝ) ^ 2 * σ * A := by positivity
+  have hBB : 0 ≤ (n : ℝ) ^ 2 * σ * Bm := by positivity
+  have hsum : 6 * (v + pi) ≤ 56 * (n : ℝ) ^ 2 * σ * (A + Bm) := by
+    linarith only [hv, hpi, heA, hσA, hwB, hrB, hAA, hBB]
+  have hterm : 0 ≤ K * (n : ℝ) ^ 2 * σ := by positivity
+  have hscaled := mul_le_mul_of_nonneg_left hΓ hterm
+  have hKbig : 16 * K * (56 * (n : ℝ) ^ 2 * σ) ≤ 3 * M0 := by
+    linarith only [hterm, hscaled, hbase, hM0]
+  have hcoef : 0 ≤ 16 * K := by positivity
+  calc
+    16 * pow * bad ≤ 16 * K * bad :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hpow (by norm_num)) hbad0
+    _ ≤ 16 * K * (v + pi) := mul_le_mul_of_nonneg_left hbad hcoef
+    _ ≤ 16 * K * (56 * (n : ℝ) ^ 2 * σ * (A + Bm) / 6) :=
+      mul_le_mul_of_nonneg_left (by linarith only [hsum]) hcoef
+    _ = 16 * K * (56 * (n : ℝ) ^ 2 * σ) * (A + Bm) / 6 := by ring
+    _ ≤ 3 * M0 * (A + Bm) / 6 :=
+      div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right hKbig (add_nonneg hA0 hB0)) (by norm_num)
+    _ = M0 * (A + Bm) / 2 := by ring
+    _ ≤ A * Bm := by
+      linarith only [mul_nonneg hA0 (sub_nonneg.2 hB), mul_nonneg hB0 (sub_nonneg.2 hA)]
+
 open Classical in
 /-- **Core Lemma** (manuscript Theorem 8.2), proved. -/
 theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n - 5) (X : Finset (EuclideanSpace ℝ (Fin d)))
@@ -208,6 +339,7 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
   have hE1 : 1 ≤ E := by rw [hEdef]; exact_mod_cast (by omega : 1 ≤ D + 2)
   set K : ℝ := E ^ kc n r with hKdef
   have hK1 : 1 ≤ K := one_le_pow₀ hE1
+  have hK0 : 0 ≤ K := by linarith only [hK1]
   set p := n - 4 - r with hp
   set w1 := (n - 2) + (n - 2).choose 2 + p with hw1
   set w2 := (n - 2).choose 2 + p with hw2
@@ -215,33 +347,36 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
     simp only [kc]; omega
   have hkst := kc_le_kstar n r hn (by omega)
   have hσ1 : 1 ≤ σ := (one_le_smin n D h).trans hσ
-  have hσ0 : (0 : ℝ) ≤ σ := by linarith
-  set e := 2 * LRcost (kstar n) (D + 2) * h with hedef
-  have he0 : 0 ≤ e := e_nonneg n D h
+  have hσ0 : (0 : ℝ) ≤ σ := by linarith only [hσ1]
+  let e := 2 * LRcost (kstar n) (D + 2) * h
   have heσ : e < σ := lt_of_lt_of_le (e_lt_smin n D h) hσ
   set G := Γ' * K with hGdef
-  have hG1 : 1 ≤ G := by rw [hGdef]; nlinarith
-  have hGpos : 0 < G := by linarith
+  have hG1 : 1 ≤ G := by
+    rw [hGdef]
+    exact hK1.trans (le_mul_of_one_le_left hK0 hΓ')
+  have hGpos : 0 < G := by linarith only [hG1]
   set M0 := 2 ^ 20 * 4 ^ n * n ^ 2 * Γ' ^ 2 * E ^ (2 * kc n r) * σ with hM0def
   have hn1 : (5 : ℝ) ≤ n := by exact_mod_cast hn
+  have hnOne : (1 : ℝ) ≤ n := by linarith only [hn1]
   have hM0G : M0 = 2 ^ 20 * 4 ^ n * n ^ 2 * G ^ 2 * σ := by
     rw [hM0def, hGdef, hKdef, pow_mul, mul_pow]; ring
   have h4n : (1 : ℝ) ≤ 4 ^ n := one_le_pow₀ (by norm_num)
-  have hbase : 2 ^ 20 * (n ^ 2 * G * σ) ≤ M0 := by
+  have hbase : 2 ^ 20 * ((n : ℝ) ^ 2 * G * σ) ≤ M0 := by
     rw [hM0G]
-    have e1 : G ≤ G ^ 2 := by nlinarith
+    have e1 : G ≤ G ^ 2 := by
+      rw [pow_two]
+      exact le_mul_of_one_le_right hGpos.le hG1
     have e2 : G ≤ 4 ^ n * G ^ 2 := le_trans e1 (le_mul_of_one_le_left (by positivity) h4n)
-    have e3 : (0 : ℝ) ≤ 2 ^ 20 * n ^ 2 * σ := by positivity
+    have e3 : (0 : ℝ) ≤ 2 ^ 20 * (n : ℝ) ^ 2 * σ := by positivity
     have := mul_le_mul_of_nonneg_left e2 e3
-    linarith [show 2 ^ 20 * n ^ 2 * σ * G = 2 ^ 20 * ((n : ℝ) ^ 2 * G * σ) by ring,
-      show 2 ^ 20 * n ^ 2 * σ * (4 ^ n * G ^ 2) = 2 ^ 20 * 4 ^ n * (n : ℝ) ^ 2 * G ^ 2 * σ by ring]
-  have hnG : (0 : ℝ) ≤ n ^ 2 * G * σ := by positivity
-  have hn2 : (25 : ℝ) ≤ n ^ 2 := by nlinarith
+    linarith only [this]
+  have hnG : (0 : ℝ) ≤ (n : ℝ) ^ 2 * G * σ := by positivity
   have hσM : σ ≤ M0 := by
-    have h1 : (1 : ℝ) ≤ n ^ 2 * G := by nlinarith
+    have h1 : (1 : ℝ) ≤ (n : ℝ) ^ 2 * G :=
+      hG1.trans (le_mul_of_one_le_left hGpos.le (one_le_pow₀ hnOne))
     have := mul_le_mul_of_nonneg_right h1 hσ0
-    linarith
-  have hM0pos : 0 < M0 := by linarith
+    linarith only [this, hbase, hnG]
+  have hM0pos : 0 < M0 := (zero_lt_one.trans_le hσ1).trans_le hσM
   have hMk : ∀ k ∈ I', M0 ≤ (C k).card := fun k hk => hM k (hI'sub hk)
   set ε : ℝ := 1 / (3072 * G) with hεdef
   set δ1 : ℝ := 1 / (512 * G) with hδ1def
@@ -249,7 +384,7 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
   have hεM : ε * M0 = M0 / (3072 * G) := by rw [hεdef]; field_simp
   have hP2 : 2 * n ^ 2 * σ ≤ ε * M0 := by
     rw [hεM, le_div_iff₀ (by positivity)]
-    linarith [show 2 * (n : ℝ) ^ 2 * σ * (3072 * G) = 6144 * ((n : ℝ) ^ 2 * G * σ) by ring]
+    linarith only [hbase, hnG]
   have hμ := mu_le_sigma n D h σ hσ
   have hμ0 : 0 ≤ LRcost (kG n) (D + 2) * h :=
     mul_nonneg (one_le_LRcost' _ _) (Nat.cast_nonneg _)
@@ -266,8 +401,8 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
     exact ⟨hjI, hjl, hjm⟩
   have hClX : C l ⊆ X := (hF'.Cne l hl).2.trans hc.subW
   have hCmX : C m ⊆ X := (hF'.Cne m hm).2.trans hc.subW
-  set A : ℝ := ((C l).card : ℝ) with hAdef
-  set Bm : ℝ := ((C m).card : ℝ) with hBmdef
+  let A : ℝ := (C l).card
+  let Bm : ℝ := (C m).card
   have hA : M0 ≤ A := hMk l hl
   have hBm : M0 ≤ Bm := hMk m hm
   have hrn : (r : ℝ) ≤ n := by exact_mod_cast (show r ≤ n by omega)
@@ -277,7 +412,6 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
   have hEmono : ∀ a, a ≤ kc n r → E ^ a ≤ K := fun a ha => pow_le_pow_right₀ hE1 ha
   have hCjbig : ∀ j ∈ I', 32 * K * Γ' * n * σ ≤ (C j).card := by
     intro j hj
-    have hnOne : (1 : ℝ) ≤ n := (show (1 : ℝ) ≤ 5 by norm_num).trans hn1
     have hnSq : (n : ℝ) ≤ (n : ℝ) ^ 2 := by
       rw [pow_two]
       exact le_mul_of_one_le_right (Nat.cast_nonneg n) hnOne
@@ -303,7 +437,7 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
       hE1 hΓ' hσ0 (hEmono _ (hkc3 w hw)) hδ0 hδ (by omega) (hCjbig j hjI)
     exact core_cor34 cc hl hm hjI hjl hjm w δ _ p1 p2 (by have := hkc3 w hw; omega)
       (by have := hkc3 w hw; omega) p3
-      (by linarith [hMk j hjI]) Pr hPr
+      (heσ.trans_le (hσM.trans (hMk j hjI))) Pr hPr
   -- the Good and Cov counts
   have hGoodj : ∀ j ∈ I2, ((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
       CoverShape S C w1 δ1 j q.1 q.2).card : ℕ) : ℝ) ≤ e * A + (w1 + 1) * e * Bm := by
@@ -318,144 +452,52 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
     intro a1 ha1 a2 ha2 h
     exact cov_shape cc hl hm hlm ha1 ha2 ε h
   -- `V` and `Π`
-  set V := (C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-    (∀ s ∈ S, ∀ s' ∈ S, dist q.1 s ≠ dist q.2 s') ∧ dist q.1 q.2 ∉ Ty S B β l m q.1 q.2 with hVdef
-  set Pi := (C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s' with hPidef
-  have hV6 : 6 * V.card ≤ ∑ j ∈ I2, ((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-      CoverShape S C w1 δ1 j q.1 q.2).card) + (((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-      CovK S B C β ε j q.1 q.2).card)) := by
-    have h1 : ∀ q ∈ V, 6 ≤ (I2.filter fun j => CoverShape S C w1 δ1 j q.1 q.2).card +
-        (I2.filter fun j => CovK S B C β ε j q.1 q.2).card := by
-      intro q hq
-      obtain ⟨hqp, hPi, hTy⟩ := mem_filter.1 hq
-      obtain ⟨ha1, ha2⟩ := mem_product.1 hqp
-      exact pair_count cc hI'c M0 ε δ1 hM0pos hMk hε hP2 hδ1 hl hm hlm ha1 ha2 hPi hTy
-    calc 6 * V.card = ∑ _q ∈ V, 6 := by rw [sum_const, smul_eq_mul, mul_comm]
-      _ ≤ ∑ q ∈ V, ((I2.filter fun j => CoverShape S C w1 δ1 j q.1 q.2).card +
-          (I2.filter fun j => CovK S B C β ε j q.1 q.2).card) := sum_le_sum h1
-      _ = ∑ j ∈ I2, ((V.filter fun q => CoverShape S C w1 δ1 j q.1 q.2).card +
-          (V.filter fun q => CovK S B C β ε j q.1 q.2).card) := by
-          simp only [card_filter, sum_add_distrib]
-          rw [sum_comm, sum_comm (s := V) (t := I2)]
-      _ ≤ _ := by
-          refine sum_le_sum fun j _ => add_le_add ?_ ?_
-          · exact card_le_card (filter_subset_filter _ (filter_subset _ _))
-          · exact card_le_card (filter_subset_filter _ (filter_subset _ _))
+  let V := (C l ×ˢ C m).filter fun q =>
+    (∀ s ∈ S, ∀ s' ∈ S, dist q.1 s ≠ dist q.2 s') ∧ dist q.1 q.2 ∉ Ty S B β l m q.1 q.2
+  let Pi := (C l ×ˢ C m).filter fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
+  have hpair : ∀ q ∈ V, 6 ≤ (I2.filter fun j => CoverShape S C w1 δ1 j q.1 q.2).card +
+      (I2.filter fun j => CovK S B C β ε j q.1 q.2).card := by
+    intro q hq
+    obtain ⟨hqp, hPi, hTy⟩ := mem_filter.1 hq
+    obtain ⟨ha1, ha2⟩ := mem_product.1 hqp
+    exact pair_count cc hI'c M0 ε δ1 hM0pos hMk hε hP2 hδ1 hl hm hlm ha1 ha2 hPi hTy
   have hVbound : 6 * (V.card : ℝ) ≤ 10 * (2 * e * A + (w1 + w2 + 2) * e * Bm) := by
-    have h1 : (6 * V.card : ℝ) ≤ ∑ j ∈ I2, (((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-        CoverShape S C w1 δ1 j q.1 q.2).card : ℕ) : ℝ) + ((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-        CovK S B C β ε j q.1 q.2).card : ℕ) : ℝ)) := by exact_mod_cast hV6
-    have h2 : ∑ j ∈ I2, (((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-        CoverShape S C w1 δ1 j q.1 q.2).card : ℕ) : ℝ) + ((((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) =>
-        CovK S B C β ε j q.1 q.2).card : ℕ) : ℝ)) ≤
-        ∑ _j ∈ I2, ((e * A + (w1 + 1) * e * Bm) + (e * A + (w2 + 1) * e * Bm)) :=
-      sum_le_sum fun j hj => add_le_add (hGoodj j hj) (hCovj j hj)
-    rw [sum_const, hI2c, nsmul_eq_mul] at h2
-    push_cast at h2
-    nlinarith
+    have hsub : V ⊆ C l ×ˢ C m := filter_subset _ _
+    have hcount := core_pair_finset_sum_bound I2 V (C l ×ˢ C m) hsub
+      (fun j q => CoverShape S C w1 δ1 j q.1 q.2) (fun j q => CovK S B C β ε j q.1 q.2) 6 hpair
+      (e * A + (w1 + 1) * e * Bm) (e * A + (w2 + 1) * e * Bm) hGoodj hCovj
+    rw [hI2c] at hcount
+    exact hcount.trans (le_of_eq (by ring))
   have hPibound : (Pi.card : ℝ) ≤ r * (r * σ) * Bm :=
     core_cross_labels_bound hc hσ0 hF' hl hm
-  -- the final rectangle argument
-  set Val : (EuclideanSpace ℝ (Fin d)) → Finset ℝ := fun a2 =>
-    (dists (S ∪ B) ∪ B.image (β l) ∪ B.image (β m) ∪ S.image (dist a2)).image (· ^ 2) with hValdef
-  have hValc : ∀ a2 ∈ C m, (Val a2).card ≤ w1 := by
+  -- The final rectangle argument.
+  have hsize : S.card + B.card ≤ n - 2 := by rw [hc.card, hB]; omega
+  obtain ⟨Val, hValc, hbad⟩ :=
+    core_rectangle_labels n S B (C l ×ˢ C m) β l m hF'.F1.1 hsize
+  have hVal : ∀ a2 ∈ C m, (Val a2).card ≤ w1 := by
     intro a2 _
-    refine card_image_le.trans ?_
-    have e1 := card_union_le (dists (S ∪ B) ∪ B.image (β l) ∪ B.image (β m)) (S.image (dist a2))
-    have e2 := card_union_le (dists (S ∪ B) ∪ B.image (β l)) (B.image (β m))
-    have e3 := card_union_le (dists (S ∪ B)) (B.image (β l))
-    have e4 := card_dists_le (S ∪ B)
-    rw [card_union_of_disjoint hF'.F1.1, hc.card, hB] at e4
-    have e5 : (r + p).choose 2 ≤ (n - 2).choose 2 := Nat.choose_le_choose 2 (by omega)
-    have e6 := card_image_le (s := B) (f := β l)
-    have e7 := card_image_le (s := B) (f := β m)
-    have e8 := card_image_le (s := S) (f := dist a2)
-    rw [hB] at e6 e7
-    rw [hc.card] at e8
-    omega
-  have hbad : ((C l ×ˢ C m).filter fun q : (EuclideanSpace ℝ (Fin d)) × (EuclideanSpace ℝ (Fin d)) => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
-      ∀ s ∈ S, (‖q.1 - q.2‖ ^ (2 : ℕ) : ℝ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)) ⊆ V ∪ Pi := by
-    intro q hq
-    obtain ⟨hqp, hv, hps⟩ := mem_filter.1 hq
-    have hTy : dist q.1 q.2 ∉ Ty S B β l m q.1 q.2 := by
-      intro hT
-      simp only [Ty, mem_union] at hT
-      rcases hT with (((h1 | h1) | h1) | h1) | h1
-      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inl (Or.inl h1)),
-          by rw [dist_eq_norm]⟩)
-      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inl (Or.inr h1)),
-          by rw [dist_eq_norm]⟩)
-      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inl (Or.inr h1),
-          by rw [dist_eq_norm]⟩)
-      · obtain ⟨s, hs, hse⟩ := mem_image.1 h1
-        exact hps s hs (by rw [← dist_eq_norm, ← dist_eq_norm, hse])
-      · exact hv (mem_image.2 ⟨_, by simp only [mem_union]; exact Or.inr h1,
-          by rw [dist_eq_norm]⟩)
-    by_cases hPi : ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
-    · exact mem_union_right _ (mem_filter.2 ⟨hqp, hPi⟩)
-    · push Not at hPi
-      exact mem_union_left _ (mem_filter.2 ⟨hqp, hPi, hTy⟩)
-  have hw12 : (w1 + w2 + 2 : ℝ) ≤ 3 * n ^ 2 := by
-    have h1 := choose_two_le_sq' (n - 2)
-    have h3 : (n - 2) * (n - 2) ≤ n * n := Nat.mul_le_mul (Nat.sub_le _ _) (Nat.sub_le _ _)
-    have : w1 + w2 + 2 ≤ 3 * (n * n) := by
-      rw [hw1, hw2, hp]
-      generalize (n - 2).choose 2 = C1 at *
-      generalize (n - 2) * (n - 2) = P at *
-      have : 5 * 5 ≤ n * n := Nat.mul_le_mul hn hn
-      have : 5 * n ≤ n * n := Nat.mul_le_mul_right n hn
-      generalize n * n = Z at *
-      omega
-    have : ((w1 + w2 + 2 : ℕ) : ℝ) ≤ ((3 * (n * n) : ℕ) : ℝ) := by exact_mod_cast this
-    push_cast at this
-    nlinarith
-  have hEW : E ^ (w1 + S.card) ≤ K := by rw [hc.card]; exact hEmono _ (by rw [hkc]; omega)
-  have hfin := gl_lr_or_avg_sets n D h X hX.dim hX.half (C l) (C m) hClX hCmX w1 Val hValc S
-    (by rw [hc.card]; rw [hkc] at hkst; omega) ?_ (by rw [← hAdef]; linarith)
-  · rw [← hBmdef] at hfin
-    linarith
-  · rw [← hAdef, ← hBmdef]
-    set bad : ℝ := (V.card : ℝ) + Pi.card with hbaddef
-    have hA0 : 0 ≤ A := by linarith
-    have hB0 : 0 ≤ Bm := by linarith
-    have hr2 : (r : ℝ) * (r * σ) ≤ n ^ 2 * σ := by
-      have : (r : ℝ) * r ≤ n * n := mul_le_mul hrn hrn (Nat.cast_nonneg _) (by linarith)
-      nlinarith
-    have hbadb : 6 * bad ≤ 56 * n ^ 2 * σ * (A + Bm) := by
-      have e1 : e * A ≤ σ * A := mul_le_mul_of_nonneg_right heσ.le hA0
-      have e2 : (w1 + w2 + 2 : ℝ) * e * Bm ≤ 3 * n ^ 2 * σ * Bm := by
-        have : (w1 + w2 + 2 : ℝ) * e ≤ 3 * n ^ 2 * σ := by
-          have : (0 : ℝ) ≤ w1 + w2 + 2 := by positivity
-          calc (w1 + w2 + 2 : ℝ) * e ≤ (w1 + w2 + 2) * σ := by gcongr
-            _ ≤ 3 * n ^ 2 * σ := by gcongr
-        exact mul_le_mul_of_nonneg_right this hB0
-      have e3 : r * (r * σ) * Bm ≤ n ^ 2 * σ * Bm := mul_le_mul_of_nonneg_right hr2 hB0
-      have e4 : σ * A ≤ n ^ 2 * σ * A := by
-        have : 0 ≤ σ * A := by positivity
-        have h1 : (1 : ℝ) ≤ n ^ 2 := by nlinarith
-        have := mul_le_mul_of_nonneg_right h1 this
-        linarith [show (n : ℝ) ^ 2 * (σ * A) = n ^ 2 * σ * A by ring]
-      have f1 : 0 ≤ (n : ℝ) ^ 2 * σ * A := by positivity
-      have f2 : 0 ≤ (n : ℝ) ^ 2 * σ * Bm := by positivity
-      rw [hbaddef]
-      linarith [hVbound, hPibound]
-    have hKbig : 16 * K * (56 * n ^ 2 * σ) ≤ 3 * M0 := by
-      have : 16 * K * (56 * n ^ 2 * σ) ≤ 2 ^ 20 * (n ^ 2 * G * σ) := by
-        rw [hGdef]
-        have h0 : 0 ≤ K * n ^ 2 * σ := by positivity
-        have := mul_le_mul_of_nonneg_left hΓ' h0
-        linarith [show 16 * K * (56 * (n : ℝ) ^ 2 * σ) = 896 * (K * n ^ 2 * σ) by ring,
-          show 2 ^ 20 * ((n : ℝ) ^ 2 * (Γ' * K) * σ) = 2 ^ 20 * (K * n ^ 2 * σ * Γ') by ring]
-      linarith
-    have hEW0 : 0 ≤ E ^ (w1 + S.card) := by positivity
-    have hbad0 : 0 ≤ bad := by rw [hbaddef]; positivity
-    refine le_trans (mul_le_mul_of_nonneg_left (c := bad) (by
-      rw [hbaddef]; exact_mod_cast (card_le_card hbad).trans (card_union_le V Pi)) (by positivity)) ?_
-    calc 16 * E ^ (w1 + S.card) * bad ≤ 16 * K * bad := by gcongr
-      _ ≤ 16 * K * (56 * n ^ 2 * σ * (A + Bm) / 6) := by gcongr; linarith
-      _ = 16 * K * (56 * n ^ 2 * σ) * (A + Bm) / 6 := by ring
-      _ ≤ 3 * M0 * (A + Bm) / 6 := by gcongr
-      _ = M0 * (A + Bm) / 2 := by ring
-      _ ≤ A * Bm := by nlinarith [mul_nonneg hA0 (sub_nonneg.2 hBm), mul_nonneg hB0 (sub_nonneg.2 hA)]
+    rw [hw1, hp, ← hB]
+    exact hValc a2
+  let Bad := (C l ×ˢ C m).filter fun q => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
+    ∀ s ∈ S, ‖q.1 - q.2‖ ^ (2 : ℕ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)
+  have hBadCard : (Bad.card : ℝ) ≤ (V.card : ℝ) + Pi.card := by
+    have hsub : Bad ⊆ V ∪ Pi := hbad
+    have hcard : Bad.card ≤ V.card + Pi.card := (card_le_card hsub).trans (card_union_le V Pi)
+    exact_mod_cast hcard
+  have hw12 : (w1 + w2 + 2 : ℝ) ≤ 3 * (n : ℝ) ^ 2 :=
+    core_width_sum_le n p w1 w2 hn
+      (by rw [hp]; exact (Nat.sub_le _ _).trans (Nat.sub_le _ _)) hw1 hw2
+  have hkWidth : w1 + S.card ≤ kc n r := by rw [hc.card, hkc]; omega
+  have hEW : E ^ (w1 + S.card) ≤ K := hEmono _ hkWidth
+  have htotal : 16 * E ^ (w1 + S.card) * (Bad.card : ℝ) ≤ A * Bm :=
+    core_rectangle_budget n r σ Γ' K M0 e A Bm (w1 + w2 + 2) V.card Pi.card Bad.card
+      (E ^ (w1 + S.card)) hnOne hrn hσ0 hΓ' hK0 hM0pos.le heσ.le
+      (Nat.cast_nonneg _) (Nat.cast_nonneg _) hA hBm (by positivity) hw12 hVbound hPibound
+      (Nat.cast_nonneg _) hBadCard hEW (by rw [← hGdef]; exact hbase)
+  have hlarge : e < A := heσ.trans_le (hσM.trans hA)
+  have hfin : Bm ≤ e :=
+    gl_lr_or_avg_sets n D h X hX.dim hX.half (C l) (C m) hClX hCmX w1 Val hVal S
+      (hkWidth.trans hkst) htotal hlarge
+  exact (not_le_of_gt (heσ.trans_le (hσM.trans hBm))) hfin
 
 end E1088
