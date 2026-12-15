@@ -68,34 +68,55 @@ private theorem same_insertPairs {P : Type*} [DecidableEq P] (δ : P → P → �
     {u v y z : P} (hpair : InsertPair S b x u v) (hpair' : InsertPair S b x y z)
     (hn : u ≠ v) (hn' : y ≠ z) (heq : δ u v = δ y z) :
     (u = y ∧ v = z) ∨ (u = z ∧ v = y) := by
-  rcases hpair with ⟨hu, hv⟩ | ⟨rfl, hv⟩ | ⟨rfl, hv⟩ | ⟨rfl, rfl⟩
-  · rcases hpair' with ⟨hy, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, rfl⟩
+  -- Substitute the endpoints explicitly to keep the insertion points in scope.
+  rcases hpair with ⟨hu, hv⟩ | ⟨hux, hv⟩ | ⟨hub, hv⟩ | ⟨hux, hvb⟩
+  · rcases hpair' with ⟨hy, hz⟩ | ⟨hyx, hz⟩ | ⟨hyb, hz⟩ | ⟨hyx, hzb⟩
     · exact hxS u (mem_insert_of_mem hu) v (mem_insert_of_mem hv)
         y (mem_insert_of_mem hy) z (mem_insert_of_mem hz) hn hn' heq
-    · exact hxS u (mem_insert_of_mem hu) v (mem_insert_of_mem hv)
+    · subst y
+      exact hxS u (mem_insert_of_mem hu) v (mem_insert_of_mem hv)
         x (mem_insert_self x S) z (mem_insert_of_mem hz) hn hn' heq
-    · exact hbS u (mem_insert_of_mem hu) v (mem_insert_of_mem hv)
+    · subst y
+      exact hbS u (mem_insert_of_mem hu) v (mem_insert_of_mem hv)
         b (mem_insert_self b S) z (mem_insert_of_mem hz) hn hn' heq
-    · exact (h3 u hu v hv hn heq.symm).elim
-  · rcases hpair' with ⟨hy, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, rfl⟩
+    · subst y
+      subst z
+      exact (h3 u hu v hv hn heq.symm).elim
+  · subst u
+    rcases hpair' with ⟨hy, hz⟩ | ⟨hyx, hz⟩ | ⟨hyb, hz⟩ | ⟨hyx, hzb⟩
     · exact hxS x (mem_insert_self x S) v (mem_insert_of_mem hv)
         y (mem_insert_of_mem hy) z (mem_insert_of_mem hz) hn hn' heq
-    · exact hxS x (mem_insert_self x S) v (mem_insert_of_mem hv)
+    · subst y
+      exact hxS x (mem_insert_self x S) v (mem_insert_of_mem hv)
         x (mem_insert_self x S) z (mem_insert_of_mem hz) hn hn' heq
-    · exact (hcross v hv z hz heq).elim
-    · exact (h2 v hv heq.symm).elim
-  · rcases hpair' with ⟨hy, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, rfl⟩
+    · subst y
+      exact (hcross v hv z hz heq).elim
+    · subst y
+      subst z
+      exact (h2 v hv heq.symm).elim
+  · subst u
+    rcases hpair' with ⟨hy, hz⟩ | ⟨hyx, hz⟩ | ⟨hyb, hz⟩ | ⟨hyx, hzb⟩
     · exact hbS b (mem_insert_self b S) v (mem_insert_of_mem hv)
         y (mem_insert_of_mem hy) z (mem_insert_of_mem hz) hn hn' heq
-    · exact (hcross z hz v hv heq.symm).elim
-    · exact hbS b (mem_insert_self b S) v (mem_insert_of_mem hv)
+    · subst y
+      exact (hcross z hz v hv heq.symm).elim
+    · subst y
+      exact hbS b (mem_insert_self b S) v (mem_insert_of_mem hv)
         b (mem_insert_self b S) z (mem_insert_of_mem hz) hn hn' heq
-    · exact (h1 v hv heq.symm).elim
-  · rcases hpair' with ⟨hy, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, hz⟩ | ⟨rfl, rfl⟩
+    · subst y
+      subst z
+      exact (h1 v hv heq.symm).elim
+  · subst u
+    subst v
+    rcases hpair' with ⟨hy, hz⟩ | ⟨hyx, hz⟩ | ⟨hyb, hz⟩ | ⟨hyx, hzb⟩
     · exact (h3 y hy z hz hn' heq).elim
-    · exact (h2 z hz heq).elim
-    · exact (h1 z hz heq).elim
-    · exact Or.inl ⟨rfl, rfl⟩
+    · subst y
+      exact (h2 z hz heq).elim
+    · subst y
+      exact (h1 z hz heq).elim
+    · subst y
+      subst z
+      exact Or.inl ⟨rfl, rfl⟩
 
 /-- Rainbow test for an abstract symmetric distance after inserting two points. -/
 theorem rainbowF_insert_insert {P : Type*} [DecidableEq P] (δ : P → P → ℝ)
