@@ -230,6 +230,21 @@ private theorem core_pair_finset_sum_bound {α : Type*} (J : Finset ℕ) (V P : 
     _ ≤ ∑ _j ∈ J, (a + b) := sum_le_sum fun j hj => add_le_add (hGood j hj) (hCov j hj)
     _ = (J.card : ℝ) * (a + b) := by rw [sum_const, nsmul_eq_mul]
 
+-- Share the predicate's decision instance across the rectangle proofs.
+private noncomputable def core_rectangle_filter {α : Type*} (P : Finset α)
+    (p : α → Prop) : Finset α :=
+  @Finset.filter α p (fun q => Classical.propDecidable (p q)) P
+
+private theorem core_rectangle_mem_filter {α : Type*} {P : Finset α}
+    {p : α → Prop} {q : α} :
+    q ∈ core_rectangle_filter P p ↔ q ∈ P ∧ p q :=
+  @Finset.mem_filter α p (fun x => Classical.propDecidable (p x)) P q
+
+private theorem core_filter_eq_rectangle_filter {α : Type*} {P : Finset α}
+    {p : α → Prop} {dec : DecidablePred p} :
+    @Finset.filter α p dec P = core_rectangle_filter P p :=
+  @Finset.filter_congr_decidable α P p dec (fun q => Classical.propDecidable (p q))
+
 open Classical in
 private theorem core_rectangle_labels (n : ℕ)
     (S B : Finset (EuclideanSpace ℝ (Fin d)))
@@ -238,12 +253,12 @@ private theorem core_rectangle_labels (n : ℕ)
     (hSB : Disjoint S B) (hsize : S.card + B.card ≤ n - 2) :
     ∃ Val : EuclideanSpace ℝ (Fin d) → Finset ℝ,
       (∀ a2, (Val a2).card ≤ (n - 2) + (n - 2).choose 2 + B.card) ∧
-      (P.filter fun q => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
+      (core_rectangle_filter P fun q => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
         ∀ s ∈ S, ‖q.1 - q.2‖ ^ (2 : ℕ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)) ⊆
-        (P.filter fun q =>
+        (core_rectangle_filter P fun q =>
           (∀ s ∈ S, ∀ s' ∈ S, dist q.1 s ≠ dist q.2 s') ∧
             dist q.1 q.2 ∉ Ty S B β l m q.1 q.2) ∪
-          (P.filter fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s') := by
+          (core_rectangle_filter P fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s') := by
   let Val : EuclideanSpace ℝ (Fin d) → Finset ℝ := fun a2 =>
     (dists (S ∪ B) ∪ B.image (β l) ∪ B.image (β m) ∪ S.image (dist a2)).image (· ^ 2)
   refine ⟨Val, ?_, ?_⟩
@@ -260,10 +275,7 @@ private theorem core_rectangle_labels (n : ℕ)
     have e8 := card_image_le (s := S) (f := dist a2)
     omega
   · intro q hq
-    rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
-      (fun x => ‖x.1 - x.2‖ ^ (2 : ℕ) ∉ Val x.2 ∧
-        ∀ s ∈ S, ‖x.1 - x.2‖ ^ (2 : ℕ) ≠ ‖x.1 - s‖ ^ (2 : ℕ)) _ P q] at hq
-    obtain ⟨hqp, hv, hps⟩ := hq
+    obtain ⟨hqp, hv, hps⟩ := core_rectangle_mem_filter.mp hq
     have hTy : dist q.1 q.2 ∉ Ty S B β l m q.1 q.2 := by
       intro hT
       simp only [Ty, mem_union] at hT
@@ -280,15 +292,10 @@ private theorem core_rectangle_labels (n : ℕ)
           by rw [dist_eq_norm]⟩)
     by_cases hPi : ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
     · refine mem_union_right _ ?_
-      rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
-        (fun x => ∃ s ∈ S, ∃ s' ∈ S, dist x.1 s = dist x.2 s') _ P q]
-      exact ⟨hqp, hPi⟩
+      exact core_rectangle_mem_filter.mpr ⟨hqp, hPi⟩
     · push Not at hPi
       refine mem_union_left _ ?_
-      rw [@Finset.mem_filter (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))
-        (fun x => (∀ s ∈ S, ∀ s' ∈ S, dist x.1 s ≠ dist x.2 s') ∧
-          dist x.1 x.2 ∉ Ty S B β l m x.1 x.2) _ P q]
-      exact ⟨hqp, hPi, hTy⟩
+      exact core_rectangle_mem_filter.mpr ⟨hqp, hPi, hTy⟩
 
 private theorem core_rectangle_budget (n r : ℕ) (σ Γ' K M0 e A Bm width v pi bad pow : ℝ)
     (hn : (1 : ℝ) ≤ n) (hrn : (r : ℝ) ≤ n) (hσ : 0 ≤ σ) (hΓ : 1 ≤ Γ') (hK : 0 ≤ K)
@@ -462,34 +469,36 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
     intro a1 ha1 a2 ha2 h
     exact cov_shape cc hl hm hlm ha1 ha2 ε h
   -- `V` and `Π`
-  let V := (C l ×ˢ C m).filter fun q =>
+  let V := core_rectangle_filter (C l ×ˢ C m) fun q =>
     (∀ s ∈ S, ∀ s' ∈ S, dist q.1 s ≠ dist q.2 s') ∧ dist q.1 q.2 ∉ Ty S B β l m q.1 q.2
-  let Pi := (C l ×ˢ C m).filter fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
+  let Pi := core_rectangle_filter (C l ×ˢ C m) fun q =>
+    ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s'
   have hpair : ∀ q ∈ V, 6 ≤ (I2.filter fun j => CoverShape S C w1 δ1 j q.1 q.2).card +
       (I2.filter fun j => CovK S B C β ε j q.1 q.2).card := by
     intro q hq
-    obtain ⟨hqp, hPi, hTy⟩ := mem_filter.1 hq
+    obtain ⟨hqp, hPi, hTy⟩ := core_rectangle_mem_filter.mp hq
     obtain ⟨ha1, ha2⟩ := mem_product.1 hqp
     exact pair_count cc hI'c M0 ε δ1 hM0pos hMk hε hP2 hδ1 hl hm hlm ha1 ha2 hPi hTy
   have hVbound : 6 * (V.card : ℝ) ≤ 10 * (2 * e * A + (w1 + w2 + 2) * e * Bm) := by
-    have hsub : V ⊆ C l ×ˢ C m := filter_subset _ _
+    have hsub : V ⊆ C l ×ˢ C m := fun _ hq => (core_rectangle_mem_filter.mp hq).1
     have hcount := core_pair_finset_sum_bound I2 V (C l ×ˢ C m) hsub
       (fun j q => CoverShape S C w1 δ1 j q.1 q.2) (fun j q => CovK S B C β ε j q.1 q.2) 6 hpair
       (e * A + (w1 + 1) * e * Bm) (e * A + (w2 + 1) * e * Bm) hGoodj hCovj
     rw [hI2c] at hcount
     exact hcount.trans (le_of_eq (by ring))
-  have hPibound : (Pi.card : ℝ) ≤ r * (r * σ) * Bm :=
-    core_cross_labels_bound hc hσ0 hF' hl hm
+  have hPibound : (Pi.card : ℝ) ≤ r * (r * σ) * Bm := by
+    simpa only [Pi, Bm, core_filter_eq_rectangle_filter] using
+      core_cross_labels_bound hc hσ0 hF' hl hm
   -- The final rectangle argument.
   have hsize : S.card + B.card ≤ n - 2 := by rw [hc.card, hB]; omega
   obtain ⟨Val, hValc, hbad⟩ :=
     core_rectangle_labels n S B (C l ×ˢ C m) β l m hF'.F1.1 hsize
   have hVal : ∀ a2 ∈ C m, (Val a2).card ≤ w1 := by
     intro a2 _
-    rw [hw1, hp, ← hB]
+    rw [hw1, ← hB]
     exact hValc a2
-  let Bad := (C l ×ˢ C m).filter fun q => ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧
-    ∀ s ∈ S, ‖q.1 - q.2‖ ^ (2 : ℕ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)
+  let Bad := core_rectangle_filter (C l ×ˢ C m) fun q =>
+    ‖q.1 - q.2‖ ^ (2 : ℕ) ∉ Val q.2 ∧ ∀ s ∈ S, ‖q.1 - q.2‖ ^ (2 : ℕ) ≠ ‖q.1 - s‖ ^ (2 : ℕ)
   have hBadCard : (Bad.card : ℝ) ≤ (V.card : ℝ) + Pi.card := by
     have hsub : Bad ⊆ V ∪ Pi := hbad
     have hcard : Bad.card ≤ V.card + Pi.card := (card_le_card hsub).trans (card_union_le V Pi)
@@ -505,9 +514,10 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
       (Nat.cast_nonneg _) (Nat.cast_nonneg _) hA hBm (by positivity) hw12 hVbound hPibound
       (Nat.cast_nonneg _) hBadCard hEW (by rw [← hGdef]; exact hbase)
   have hlarge : e < A := heσ.trans_le (hσM.trans hA)
-  have hfin : Bm ≤ e :=
-    gl_lr_or_avg_sets n D h X hX.dim hX.half (C l) (C m) hClX hCmX w1 Val hVal S
-      (hkWidth.trans hkst) htotal hlarge
+  have hfin : Bm ≤ e := by
+    refine gl_lr_or_avg_sets n D h X hX.dim hX.half (C l) (C m) hClX hCmX w1 Val hVal S
+      (hkWidth.trans hkst) ?_ hlarge
+    simpa only [Bad, hEdef, A, Bm, core_filter_eq_rectangle_filter] using htotal
   exact (not_le_of_gt (heσ.trans_le (hσM.trans hBm))) hfin
 
 end E1088
