@@ -12,18 +12,6 @@
   "targets": {
     "proposition": {
       "kind": "open-question",
-      "state": "preparing",
-      "target_digest": "c812ce53520715e834c869b63f1d6cc8a6514e4a7a2d93d64c456aa27cef1f7e",
-      "source": {
-        "revision": "8a72b5d58abaa1c28c20e255f2d7ee6e3e364b75",
-        "path": "README.md",
-        "sha256": "5e264b4ee08d14d7f6857eeea4b56df13e9eaf97777f4f26cab39d83c0fa2c11",
-        "authors": [
-          "Paul Erdős"
-        ],
-        "locator": "Section 3, printed page 104, the closing sentence of the discussion of the distinct-distance threshold.",
-        "prior_credit": "Erdős and Straus gave the earlier exponential bound reported by Erdős. Howe, Huffman, Kohlmeyer and Kruer gave a positive answer with an AI-assisted written argument and Lean formalization. Marcus Buffett submitted an adaptation of their code to Left to Solve."
-      },
       "reading": {
         "en": {
           "statement": "For every fixed integer $n\\ge 3$, does $\\lim_{d\\to\\infty} f_d(n)^{1/d}=1$? Equivalently, for each such $n$, is $\\log_2 f_d(n)=o(d)$ as the dimension $d$ tends to infinity?",
@@ -35,7 +23,43 @@
           "title": "埃尔德什关于距离全异子集的次指数阈值猜想",
           "value": "命题先固定所求子集的大小，再令维数趋于无穷，并明确要求所用的阈值确为最小点数。"
         }
-      }
+      },
+      "review": {
+        "boundary_cases": "d=1 仍须满足最小阈值条件。d=0 的取值任意，改动该项对 atTop 无影响。n=3 已包含，三个点可共线，比如坐标 0、1、3。",
+        "correspondence": {
+          "conclusion": "阈值序列在正维数取正值。把底数为 2 的对数除以 d，得到趋于零的序列，当且仅当阈值的 d 次根趋于 1。",
+          "correspondence": "候选用有限距离取值集的 Set.ncard 代替上游 offDiag.image 的 Finset.card，并用 IsLeast 表达同一非空自然数集合的最小元。固定 n 后唯一确定正维阈值。",
+          "definitions": "Finset 表示有限点集。不同点之间的距离形成有限取值集。其基数等于 n 选 2，当且仅当每个无序点对给出不同距离。阈值取所有合格大小的最小自然数。",
+          "hypotheses": "n 为至少 3 的固定自然数。阈值对每个正整数维数 d 定义。输入为任意恰有 m 个互异点的实欧氏有限点集。",
+          "reviewer": "site-review-du3KofRNRcE2kyEZw05ByvNjDVeX150UJJvU6eEsk5E",
+          "scope": "本题覆盖原刊第 104 页末句中的所有固定 n≥3。第 503 题的三点极值、第 530 题的一维渐近、第 1208 题的固定维数渐近各有自己的估计目标。",
+          "source_statement": "Erdős 1975 年原刊第 3 节印刷第 104 页先定义 f(n; k)，末句猜测固定 n 时，k 趋于无穷，f(n; k) 的 k 次根趋于 1。原文以 n=3 点出首个有实质内容的情形。"
+        },
+        "dependencies": "冻结命题仅导入 Mathlib。外部证明的对应关系来自距离像集相等、自然数非空集的最小元和 atTop 的有限项不变性。Howe 等人的证明定位到同一固定提交。",
+        "domains": "空间是 EuclideanSpace ℝ (Fin d)，距离是欧氏度量。m、n、d 和阈值都取自然数，对数和渐近关系在实数中求值。",
+        "evidence": {
+          "audit_sha256": "b67961e0e0ef669e30b748b83e3afde1138463a21b876393e6bb71d5117abbbc",
+          "owner_pull_request": 1,
+          "proposal_sha256": "838e7824f6e8a5ec55553a0bd462e3cf989c879f629e909f0c8b3d240cbb8059"
+        },
+        "nonvacuity": "正维欧氏空间在坐标轴上有任意有限大小的点集。Howe 等人在 Main.lean 第 149–158 行给出一个合格大小。非空自然数集合有最小元，且该元至少为 n。",
+        "preparer": "site-publication-8a72b5d58abaa1c28c20e255f2d7ee6e3e364b75",
+        "reviewer": "site-review-du3KofRNRcE2kyEZw05ByvNjDVeX150UJJvU6eEsk5E",
+        "source_sha256": "5e264b4ee08d14d7f6857eeea4b56df13e9eaf97777f4f26cab39d83c0fa2c11",
+        "target_digest": "c812ce53520715e834c869b63f1d6cc8a6514e4a7a2d93d64c456aa27cef1f7e"
+      },
+      "source": {
+        "authors": [
+          "Paul Erdős"
+        ],
+        "locator": "Section 3, printed page 104, the closing sentence of the discussion of the distinct-distance threshold.",
+        "path": "README.md",
+        "prior_credit": "Erdős and Straus gave the earlier exponential bound reported by Erdős. Howe, Huffman, Kohlmeyer and Kruer gave a positive answer with an AI-assisted written argument and Lean formalization. Marcus Buffett submitted an adaptation of their code to Left to Solve.",
+        "revision": "8a72b5d58abaa1c28c20e255f2d7ee6e3e364b75",
+        "sha256": "5e264b4ee08d14d7f6857eeea4b56df13e9eaf97777f4f26cab39d83c0fa2c11"
+      },
+      "state": "ready",
+      "target_digest": "c812ce53520715e834c869b63f1d6cc8a6514e4a7a2d93d64c456aa27cef1f7e"
     }
   }
 }
