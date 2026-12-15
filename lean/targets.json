@@ -9,5 +9,33 @@
   "harness_revision": "4b61356bc65d05ed90cee2f342db5cae1e8c2381",
   "repository": "lean4human/L4H-20261215-090818-3E59-DistinctDistanceSubsetThresholdGrowsSubexponentially",
   "schema": "mathesis.paper-targets.v1",
-  "targets": {}
+  "targets": {
+    "proposition": {
+      "kind": "open-question",
+      "state": "preparing",
+      "target_digest": "c812ce53520715e834c869b63f1d6cc8a6514e4a7a2d93d64c456aa27cef1f7e",
+      "source": {
+        "revision": "5a44abb279cc878f64c9507bc47f2ea5f828a723",
+        "path": "README.md",
+        "sha256": "ee61e509095251347e07d289ce0ca22436bbca6867b3e2c7c105087b67fceba6",
+        "authors": [
+          "Paul Erdős"
+        ],
+        "locator": "Section 3, printed page 104, the closing sentence of the discussion of the distinct-distance threshold.",
+        "prior_credit": "Erdős and Straus gave the earlier exponential bound reported by Erdős. Howe, Huffman, Kohlmeyer and Kruer gave a positive answer with an AI-assisted written argument and Lean formalization. Marcus Buffett submitted an adaptation of their code to Left to Solve."
+      },
+      "reading": {
+        "en": {
+          "statement": "For every fixed integer $n\\ge 3$, does $\\lim_{d\\to\\infty} f_d(n)^{1/d}=1$? Equivalently, for each such $n$, is $\\log_2 f_d(n)=o(d)$ as the dimension $d$ tends to infinity?",
+          "title": "Erdős’s conjecture on the subexponential threshold for distinct-distance subsets",
+          "value": "The proposition fixes the subset size before the dimension varies and makes the least forcing size explicit."
+        },
+        "zh": {
+          "statement": "对每个固定整数 $n\\ge 3$，是否有 $\\lim_{d\\to\\infty} f_d(n)^{1/d}=1$？等价地，对每个这样的 $n$，当维数 $d$ 趋于无穷时，是否有 $\\log_2 f_d(n)=o(d)$？",
+          "title": "埃尔德什关于距离全异子集的次指数阈值猜想",
+          "value": "命题先固定所求子集的大小，再令维数趋于无穷，并明确要求所用的阈值确为最小点数。"
+        }
+      }
+    }
+  }
 }
