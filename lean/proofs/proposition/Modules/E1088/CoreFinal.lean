@@ -127,7 +127,7 @@ private theorem core_cross_labels_bound {d r : ℕ}
     (((C l ×ˢ C m).filter fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s').card : ℝ) ≤
       r * (r * σ) * (C m).card := by
   set Pi := (C l ×ˢ C m).filter (fun q => ∃ s ∈ S, ∃ s' ∈ S, dist q.1 s = dist q.2 s') with hPi
-  set Bm : ℝ := (C m).card with hBm
+  set Bm : ℝ := ((C m).card : ℝ) with hBm
   have hcount : Pi.card = ∑ a2 ∈ C m,
       ((C l).filter fun a1 => ∃ s ∈ S, ∃ s' ∈ S, dist a1 s = dist a2 s').card := by
     rw [hPi, card_filter, sum_product_right]
@@ -277,13 +277,22 @@ theorem core_lemma_proved (n : ℕ) (hn : 5 ≤ n) (d D h r : ℕ) (hr : r ≤ n
   have hEmono : ∀ a, a ≤ kc n r → E ^ a ≤ K := fun a ha => pow_le_pow_right₀ hE1 ha
   have hCjbig : ∀ j ∈ I', 32 * K * Γ' * n * σ ≤ (C j).card := by
     intro j hj
-    refine le_trans ?_ (hMk j hj)
-    have : 32 * K * Γ' * n * σ ≤ 2 ^ 20 * (n ^ 2 * G * σ) := by
-      rw [hGdef]
-      have e1 : (n : ℝ) ≤ n ^ 2 := by nlinarith
-      have : 0 ≤ K * Γ' * σ := by positivity
-      nlinarith
-    linarith
+    have hnOne : (1 : ℝ) ≤ n := (show (1 : ℝ) ≤ 5 by norm_num).trans hn1
+    have hnSq : (n : ℝ) ≤ (n : ℝ) ^ 2 := by
+      rw [pow_two]
+      exact le_mul_of_one_le_right (Nat.cast_nonneg n) hnOne
+    have hnGσ : (n : ℝ) * G * σ ≤ (n : ℝ) ^ 2 * G * σ :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hnSq hGpos.le) hσ0
+    calc
+      32 * K * Γ' * (n : ℝ) * σ = 32 * ((n : ℝ) * G * σ) := by
+        rw [hGdef]
+        ring
+      _ ≤ 32 * ((n : ℝ) ^ 2 * G * σ) :=
+        mul_le_mul_of_nonneg_left hnGσ (by norm_num)
+      _ ≤ 2 ^ 20 * ((n : ℝ) ^ 2 * G * σ) :=
+        mul_le_mul_of_nonneg_right (by norm_num) hnG
+      _ ≤ M0 := hbase
+      _ ≤ ((C j).card : ℝ) := hMk j hj
   have hcor : ∀ j ∈ I2, ∀ w : ℕ, w ≤ w1 → ∀ δ : ℝ, 0 ≤ δ → δ ≤ 1 / (512 * Γ' * K) →
       ∀ (Pr : (EuclideanSpace ℝ (Fin d)) → (EuclideanSpace ℝ (Fin d)) → Prop),
       (∀ a1 ∈ C l, ∀ a2 ∈ C m, Pr a1 a2 → CoverShape S C w δ j a1 a2) →
